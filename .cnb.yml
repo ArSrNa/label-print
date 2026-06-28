@@ -1,0 +1,62 @@
+$:
+  vscode:
+    - imports:
+        - https://cnb.cool/arsrna/env/-/blob/main/git.yaml
+      runner:
+        cpus: 32
+      docker:
+        image: docker.cnb.cool/arsrna/dev-image/nodejs
+        volumes:
+          - /root/.bun/install/cache
+          - /workspace/.next/cache:cow
+      services:
+        - vscode
+        - docker
+      stages:
+        - name: install
+          script:
+            - bun i
+
+"**":
+  push:
+    sync_to_github:
+      runner:
+        cpus: 8
+      services:
+        - docker
+      stages:
+        - name: sync to github
+          image: tencentcom/git-sync
+          imports:
+            - https://cnb.cool/arsrna/env/-/blob/main/git.yaml
+          settings:
+            target_url: https://github.com/ArSrNa/label-print.git
+            auth_type: https
+            username: ${GIT_USERNAME}
+            password: ${GIT_ACCESS_TOKEN}
+            git_email: "root@arsrna.cn"
+
+main:
+  push:
+    eodeploy:
+      services:
+        - docker
+      docker:
+        image: docker.cnb.cool/arsrna/dev-image/nodejs
+        volumes:
+          # 使用缓存，同时更新
+          - /workspace/.next/cache:cow
+          - /root/.bun/install/cache
+      runner:
+        cpus: 32
+      stages:
+        - name: build
+          script:
+            - bun i
+            - bun run build
+        - name: 部署我的 eo pages 正式环境
+          imports:
+            - https://cnb.cool/arsrna/env/-/blob/main/tencent.yml
+          image: tencentcom/deploy-eopages:latest
+          script: edgeone pages deploy -n label-print -t $EO_SECRET
+
